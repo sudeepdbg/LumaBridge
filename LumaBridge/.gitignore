@@ -1,0 +1,23 @@
+# build artifacts
+engine/build/
+ui/nextjs/node_modules/
+ui/nextjs/.next/
+ui/nextjs/next-env.d.ts
+ui/nextjs/tsconfig.tsbuildinfo
+
+# engine runtime data
+data/
+
+# local outputs
+*.pfm
+output/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# __pycache__
+__pycache__/
+*.pyc

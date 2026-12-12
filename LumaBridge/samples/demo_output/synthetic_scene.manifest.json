@@ -1,0 +1,152 @@
+{
+  "colour": {
+    "aces_exr_encoding": "scene-referred (inverse ACES 2.0 tone scale at the target peak, luminance-only, Bradford D65->ACES white)",
+    "container_primaries": "P3-D65",
+    "itm_mode": "expand",
+    "light_level_definition": "CTA-861.3 (max of R,G,B per pixel)",
+    "matrix": "RGB (identity)",
+    "max_cll_nits": 994.913330078125,
+    "max_fall_nits": 123.47587227589854,
+    "peak_nits": 1000,
+    "range": "full",
+    "reference_white_nits": 203.0,
+    "target_gamut": "P3-D65",
+    "transfer": "SMPTE ST 2084 (PQ)"
+  },
+  "created_utc": "2026-12-05T11:25:51Z",
+  "deterministic": true,
+  "host": "vm",
+  "input": {
+    "file": "synthetic_scene.jpg",
+    "height": 540,
+    "sha256": "16fce855f8b95bc35ada834cc81d52a7e86d090e47cbd9653bb32d13c9599ad7",
+    "size_bytes": 16494,
+    "width": 960
+  },
+  "kind": "image",
+  "outputs": [
+    {
+      "file": "synthetic_scene_pq.png",
+      "role": "pq-preview",
+      "sha256": "39bb4b01faedb86bbc4ac50081a2d965668dc96f8ba51b972e0966a60c4b145c",
+      "size_bytes": 29547999
+    },
+    {
+      "file": "synthetic_scene_aces2065-1.exr",
+      "role": "aces2065-1-master",
+      "sha256": "3788d5093821d15b316bb6e3042fa3696fae2769b4d1aa63f9fd7ebaf6f259dd",
+      "size_bytes": 6598263
+    },
+    {
+      "file": "synthetic_scene_acescct.exr",
+      "role": "aces-cct-grading",
+      "sha256": "dee0fda0fd40eae297d6b790084d61bca5d0d9f37e343994c8931649c363eeec",
+      "size_bytes": 2995702
+    },
+    {
+      "file": "synthetic_scene_analytics.json",
+      "role": "analytics",
+      "sha256": "b895b32c7afbbd304ffa05e524d88d60206eefbbef542936fe97e5567f182434",
+      "size_bytes": 2120631
+    }
+  ],
+  "profile": "custom",
+  "qc": {
+    "checks": [
+      {
+        "detail": "0 NaN/Inf samples found in the HDR raster",
+        "id": "non_finite_samples",
+        "status": "pass"
+      },
+      {
+        "detail": "MaxCLL 994.913330 nits vs target 1000",
+        "id": "peak_within_target",
+        "status": "pass"
+      },
+      {
+        "detail": "0 samples outside the P3-D65 gamut",
+        "id": "gamut_containment",
+        "status": "pass"
+      },
+      {
+        "detail": "3840x2160 (expected 3840x2160)",
+        "id": "output_dimensions",
+        "status": "pass"
+      },
+      {
+        "detail": "0.000000% of pixels sit at the target peak",
+        "id": "highlight_clipping",
+        "status": "pass"
+      },
+      {
+        "detail": "29547999 bytes",
+        "id": "file_written:synthetic_scene_pq.png",
+        "status": "pass"
+      },
+      {
+        "detail": "valid cICP: primaries 12, PQ, RGB, full range",
+        "id": "png_cicp:synthetic_scene_pq.png",
+        "status": "pass"
+      },
+      {
+        "detail": "6598263 bytes",
+        "id": "file_written:synthetic_scene_aces2065-1.exr",
+        "status": "pass"
+      },
+      {
+        "detail": "2995702 bytes",
+        "id": "file_written:synthetic_scene_acescct.exr",
+        "status": "pass"
+      },
+      {
+        "detail": "2120631 bytes",
+        "id": "file_written:synthetic_scene_analytics.json",
+        "status": "pass"
+      }
+    ],
+    "status": "pass"
+  },
+  "schema": "lumabridge.manifest/1",
+  "settings": {
+    "aces_mode": "scene",
+    "backend": "auto",
+    "deblock": true,
+    "denoise": 0.6,
+    "denoiser": "dct",
+    "dequant": true,
+    "gamut": "p3d65",
+    "hldesat": 0.35,
+    "itm": "expand",
+    "long_edge": 3840,
+    "nits": 1000,
+    "sat": 1.1,
+    "scale": 4,
+    "shadow": 0.2,
+    "sharpen": 0.0,
+    "transfer": "srgb",
+    "upscaler": "lanczos",
+    "video": {
+      "bitrate_kbps": 0,
+      "codec": "hevc",
+      "copy_audio": true,
+      "crf": 14,
+      "preset": "medium"
+    },
+    "white": 203.0
+  },
+  "stats": {
+    "backend": "classical",
+    "fidelity_deltaE00_mean": 18.715327310372874,
+    "input_height": 540,
+    "input_width": 960,
+    "non_finite_samples": 0,
+    "output_height": 2160,
+    "output_width": 3840,
+    "pct_pixels_at_peak": 0.0,
+    "processing_seconds": 7.961295503
+  },
+  "tool": {
+    "name": "LumaBridge",
+    "version": "1.3.0"
+  }
+}

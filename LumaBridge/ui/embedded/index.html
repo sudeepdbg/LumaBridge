@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- LumaBridge embedded UI — served by the engine at http://localhost:8099.
+     Single file, no build step, no external dependencies. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LumaBridge — SDR → HDR workstation</title>
+<style>
+  :root {
+    --bg: #0b0e14; --panel: #12161f; --panel2: #171c27; --line: #232a38;
+    --text: #e6e9f0; --dim: #8b93a7; --accent: #ffb454; --accent2: #4fc1ff;
+    --ok: #3ecf8e; --err: #ff6b6b; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text);
+    font: clamp(14px, 1.6vw, 16px)/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { min-height: 100vh; }
+  header { display: flex; flex-wrap: wrap; gap: clamp(8px, 2vw, 18px); align-items: center;
+    padding: clamp(10px, 2vw, 18px) clamp(12px, 3vw, 28px); border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #10141d, #0b0e14); }
+  .logo { font-weight: 800; font-size: clamp(18px, 3vw, 24px); letter-spacing: .5px; }
+  .logo b { color: var(--accent); }
+  .logo span { color: var(--dim); font-weight: 500; font-size: .62em; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+  .chip { font: 500 clamp(10px, 1.3vw, 12px)/1 var(--mono); color: var(--dim);
+    border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 6px 10px; }
+  .chip b { color: var(--accent2); font-weight: 600; }
+  nav { display: flex; gap: 2px; padding: 0 clamp(12px, 3vw, 28px); border-bottom: 1px solid var(--line);
+    overflow-x: auto; scrollbar-width: none; }
+  nav::-webkit-scrollbar { display: none; }
+  nav button { all: unset; cursor: pointer; padding: clamp(10px, 1.6vw, 14px) clamp(12px, 2vw, 20px);
+    font-weight: 600; font-size: clamp(13px, 1.5vw, 15px); color: var(--dim);
+    border-bottom: 2px solid transparent; white-space: nowrap; }
+  nav button.on { color: var(--accent); border-bottom-color: var(--accent); }
+  main { padding: clamp(12px, 2.5vw, 28px); max-width: 1400px; margin: 0 auto; }
+  section.tab { display: none; }
+  section.tab.on { display: block; }
+  .grid { display: grid; gap: clamp(10px, 1.5vw, 18px); }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: clamp(12px, 1.8vw, 18px); }
+  .card h3 { font-size: clamp(12px, 1.4vw, 13px); text-transform: uppercase; letter-spacing: .12em;
+    color: var(--dim); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .card h3 .tag { font-size: 10px; padding: 2px 8px; border-radius: 999px; letter-spacing: 0;
+    background: var(--panel2); color: var(--accent2); text-transform: none; }
+  h1.pg { font-size: clamp(18px, 2.6vw, 24px); margin: 4px 0 14px; }
+  .sub { color: var(--dim); font-size: clamp(12px, 1.4vw, 14px); margin-bottom: 16px; }
+  /* dropzone */
+  #drop { border: 2px dashed var(--line); border-radius: 14px; padding: clamp(24px, 5vw, 44px);
+    text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+  #drop.over { border-color: var(--accent); background: rgba(255, 180, 84, .06); }
+  #drop .big { font-size: clamp(16px, 2.4vw, 20px); font-weight: 700; margin: 8px 0 4px; }
+  #drop .fmt { color: var(--dim); font-size: clamp(11px, 1.3vw, 13px); }
+  .btn { all: unset; cursor: pointer; display: inline-block; background: var(--accent); color: #1a1206;
+    font-weight: 700; padding: 10px 20px; border-radius: 10px; font-size: clamp(13px, 1.5vw, 15px); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
+  .btn.small { padding: 7px 12px; font-size: 12px; }
+  /* settings */
+  .settings { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+  .field label { display: flex; justify-content: space-between; font-size: clamp(11px, 1.3vw, 12px);
+    color: var(--dim); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .06em; }
+  .field label b { color: var(--accent); font-family: var(--mono); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  .switch { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); }
+  .switch input { accent-color: var(--accent); width: 16px; height: 16px; }
+  /* progress */
+  #prog { display: none; }
+  .bar { height: 8px; border-radius: 99px; background: var(--panel2); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent2), var(--accent));
+    transition: width .3s; }
+  .statline { font: 12px/1.7 var(--mono); color: var(--dim); margin-top: 8px; }
+  /* compare */
+  .compare { position: relative; border-radius: 12px; overflow: hidden; background: #000;
+    touch-action: none; user-select: none; max-width: 100%; }
+  .compare img, .compare canvas { display: block; width: 100%; height: auto; max-width: 100%; }
+  .compare .after { position: absolute; inset: 0; width: var(--cut, 50%); overflow: hidden; }
+  .compare .after img, .compare .after canvas { width: calc(100% / var(--cut, 50%) * 100%); max-width: none; }
+  .compare .handle { position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: 2px;
+    background: var(--accent); cursor: ew-resize; }
+  .compare .handle::after { content: "◂ ▸"; position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%); background: var(--accent); color: #1a1206; font-size: 11px;
+    font-weight: 800; padding: 4px 7px; border-radius: 8px; white-space: nowrap; }
+  .compare .lbl { position: absolute; top: 8px; font: 700 10px/1 var(--mono); letter-spacing: .1em;
+    background: rgba(0,0,0,.55); padding: 5px 8px; border-radius: 6px; color: #fff; }
+  .lbl.l { left: 8px; } .lbl.r { right: 8px; color: var(--accent); }
+  .dl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .dl a { all: unset; cursor: pointer; font: 600 12px/1 var(--mono); color: var(--accent2);
+    border: 1px solid var(--line); background: var(--panel2); padding: 8px 12px; border-radius: 8px; }
+  .dl a:hover { border-color: var(--accent2); }
+  /* stats */
+  .stats { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
+  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .stat .k { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+  .stat .v { font: 700 clamp(15px, 2vw, 19px)/1.3 var(--mono); color: var(--text); margin-top: 3px; }
+  .stat .v small { font-size: .55em; color: var(--dim); font-weight: 500; }
+  .stat.hdr .v { color: var(--accent); }
+  canvas.scope { width: 100%; height: auto; background: #06080c; border-radius: 8px;
+    border: 1px solid var(--line); display: block; }
+  .scopewrap { margin-top: 12px; }
+  .scopewrap .cap { font: 11px/1 var(--mono); color: var(--dim); margin: 4px 0 6px;
+    display: flex; justify-content: space-between; }
+  /* jobs */
+  table.jobs { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .scrollx { overflow-x: auto; }
+  table.jobs th { text-align: left; color: var(--dim); font-weight: 600; font-size: 11px;
+    text-transform: uppercase; letter-spacing: .08em; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  table.jobs td { padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.jobs td.expand { white-space: normal; }
+  .pill { font: 700 10px/1 var(--mono); padding: 4px 8px; border-radius: 999px; letter-spacing: .05em; }
+  .pill.done { background: rgba(62,207,142,.12); color: var(--ok); }
+  .pill.running { background: rgba(79,193,255,.12); color: var(--accent2); }
+  .pill.error { background: rgba(255,107,107,.12); color: var(--err); }
+  .pill.queued { background: rgba(139,147,167,.12); color: var(--dim); }
+  .rowbtns button { all: unset; cursor: pointer; color: var(--accent2); font-size: 12px; margin-right: 10px; }
+  .rowbtns button:hover { text-decoration: underline; }
+  .rowbtns button.del { color: var(--err); }
+  .kv { font: 12px/1.9 var(--mono); color: var(--dim); }
+  .kv b { color: var(--text); font-weight: 600; }
+  .empty { color: var(--dim); text-align: center; padding: 26px; }
+  footer { color: var(--dim); font-size: 11px; text-align: center; padding: 20px; }
+  @media (max-width: 640px) { .chips { margin-left: 0; } main { padding: 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Luma<b>Bridge</b> <span>SDR → HDR engine</span></div>
+  <div class="chips" id="sysChips"></div>
+</header>
+<nav id="tabs">
+  <button data-t="workspace" class="on">Workspace</button>
+  <button data-t="analytics">Analytics</button>
+  <button data-t="queue">Queue</button>
+  <button data-t="system">System</button>
+</nav>
+<main>
+  <!-- ============================== WORKSPACE ============================== -->
+  <section class="tab on" id="tab-workspace">
+    <h1 class="pg">Transform low-fidelity SDR into scene-referred HDR</h1>
+    <p class="sub">Artifact removal · upscaling to 4K · 8→16-bit depth · dynamic-range & gamut expansion ·
+      ACES2065-1 output for grading and VFX.</p>
+    <div class="grid g2">
+      <div class="card">
+        <h3>1 · Source media</h3>
+        <div id="drop">
+          <div style="font-size:26px">🎞️</div>
+          <div class="big">Drop an image or clip here</div>
+          <div class="fmt">JPEG · PNG · BMP · TGA — MP4 · MOV · MKV · WEBM (video needs ffmpeg)</div>
+          <div class="fmt" id="fileInfo" style="margin-top:8px;color:var(--accent2)"></div>
+        </div>
+        <input type="file" id="file" accept="image/*,video/*" hidden>
+      </div>
+      <div class="card">
+        <h3>2 · HDR target <span class="tag">configurable</span></h3>
+        <div class="settings">
+          <div class="field"><label>Peak luminance <b id="vNits">1000 nits</b></label>
+            <input type="range" id="sNits" min="480" max="4000" step="10" value="1000"></div>
+          <div class="field"><label>Reference white <b id="vWhite">203 nits</b></label>
+            <input type="range" id="sWhite" min="100" max="400" step="1" value="203"></div>
+          <div class="field"><label>Target gamut</label>
+            <select id="sGamut"><option value="p3d65">P3-D65 (display / cinema)</option>
+              <option value="bt2020">BT.2020 (UHD / widest)</option></select></div>
+          <div class="field"><label>Upscale</label>
+            <select id="sScale"><option value="4">to 4K (×4)</option><option value="2">×2</option>
+              <option value="1">1:1 (no upscale)</option></select></div>
+          <div class="field"><label>Source transfer</label>
+            <select id="sTransfer"><option value="srgb">sRGB (stills)</option>
+              <option value="bt709">BT.709 (video frames)</option></select></div>
+          <div class="field"><label>Tone mapping</label>
+            <select id="sItm"><option value="expand">expand (look-oriented)</option>
+              <option value="bt2408">BT.2408 (SDR white = 203 nits, delivery-safe)</option></select></div>
+          <div class="field"><label>ACES EXR</label>
+            <select id="sAcesMode"><option value="scene">scene-referred (grading / VFX)</option>
+              <option value="display">display-referred (legacy)</option></select></div>
+          <div class="field"><label>Backend</label>
+            <select id="sBackend"><option value="auto">auto (ONNX if available)</option>
+              <option value="classical">classical DSP</option><option value="onnx">ONNX only</option></select></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>3 · Enhancer <span class="tag">SDR → HDR shaping</span></h3>
+        <div class="settings">
+          <div class="field"><label>Artifact removal <b id="vDenoise">60%</b></label>
+            <input type="range" id="sDenoise" min="0" max="100" value="60"></div>
+          <div class="field"><label>Shadow lift <b id="vShadow">0.20</b></label>
+            <input type="range" id="sShadow" min="0" max="100" value="20"></div>
+          <div class="field"><label>Saturation expansion <b id="vSat">1.10</b></label>
+            <input type="range" id="sSat" min="100" max="140" value="110"></div>
+          <div class="field"><label>Highlight desaturation <b id="vHl">0.35</b></label>
+            <input type="range" id="sHl" min="0" max="100" value="35"></div>
+        </div>
+        <div class="settings" style="margin-top:12px">
+          <span class="switch"><input type="checkbox" id="sDeblock" checked> deblock 8×8 grids</span>
+          <span class="switch"><input type="checkbox" id="sAces" checked> ACES2065-1 EXR</span>
+          <span class="switch"><input type="checkbox" id="sCct"> + ACEScct grading copy</span>
+        </div>
+        <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+          <button class="btn" id="go">Process → HDR</button>
+          <div id="prog" style="flex:1; min-width:160px">
+            <div class="bar"><i id="progFill"></i></div>
+            <div class="statline" id="progText"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>4 · Result</h3>
+        <div id="resultEmpty" class="empty">Processed output appears here —
+          drag the divider to compare against the source.</div>
+        <div id="resultView" style="display:none">
+          <div class="compare" id="cmp">
+            <img id="cmpBefore" alt="SDR source">
+            <div class="after"><img id="cmpAfter" alt="HDR result (PQ)"></div>
+            <div class="handle" id="cmpHandle"></div>
+            <span class="lbl l">SDR SOURCE</span><span class="lbl r">HDR · PQ</span>
+          </div>
+          <div id="videoBox" style="display:none; margin-top:10px">
+            <video id="vid" controls style="width:100%; border-radius:10px; background:#000"></video>
+            <div class="statline">HDR10 HEVC master (10-bit PQ)</div>
+          </div>
+          <div id="qcLine" class="statline" style="margin:8px 0"></div>
+          <div class="dl" id="dlLinks"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- ============================== ANALYTICS ============================== -->
+  <section class="tab" id="tab-analytics">
+    <h1 class="pg">Deep analytics — input vs output</h1>
+    <p class="sub">Pro scopes computed in-engine on every run: histograms, waveform, RGB parade,
+      vectorscope, CIE 1931 gamut map, luminance statistics and round-trip fidelity.</p>
+    <p class="sub" id="anNote"></p>
+    <div id="anEmpty" class="empty card">No analytics yet — process something first.</div>
+    <div id="anBody" style="display:none">
+      <div class="grid g2" style="margin-bottom:14px">
+        <div class="card"><h3>Input <span class="tag" id="inTag">—</span></h3>
+          <div class="stats" id="inStats"></div>
+          <div class="scopewrap"><div class="cap"><span>HISTOGRAM — R · G · B · Y</span><span>8-bit code values</span></div>
+            <canvas class="scope" id="cInHist"></canvas></div>
+          <div class="scopewrap"><div class="cap"><span>LUMA WAVEFORM</span><span>signal level per column</span></div>
+            <canvas class="scope" id="cInWf"></canvas></div>
+          <div class="scopewrap"><div class="cap"><span>RGB PARADE</span><span>channel levels</span></div>
+            <canvas class="scope" id="cInParade"></canvas></div>
+          <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px">
+            <div><div class="cap" style="font:11px var(--mono);color:var(--dim);margin:8px 0 6px">VECTORSCOPE</div>
+              <canvas class="scope" id="cInVec"></canvas></div>
+            <div><div class="cap" style="font:11px var(--mono);color:var(--dim);margin:8px 0 6px">CIE 1931 CHROMATICITY</div>
+              <canvas class="scope" id="cInCie"></canvas></div>
+          </div>
+        </div>
+        <div class="card"><h3>Output <span class="tag" id="outTag">—</span></h3>
+          <div class="stats" id="outStats"></div>
+          <div class="scopewrap"><div class="cap"><span>PQ LUMINANCE HISTOGRAM</span><span>log nits</span></div>
+            <canvas class="scope" id="cOutPq"></canvas></div>
+          <div class="scopewrap"><div class="cap"><span>HDR WAVEFORM (PQ, log nits)</span><span>per column</span></div>
+            <canvas class="scope" id="cOutWf"></canvas></div>
+          <div class="scopewrap"><div class="cap"><span>RGB PARADE (code value)</span><span>channel levels</span></div>
+            <canvas class="scope" id="cOutParade"></canvas></div>
+          <div class="grid" style="grid-template-columns:1fr 1fr; gap:10px">
+            <div><div class="cap" style="font:11px var(--mono);color:var(--dim);margin:8px 0 6px">VECTORSCOPE</div>
+              <canvas class="scope" id="cOutVec"></canvas></div>
+            <div><div class="cap" style="font:11px var(--mono);color:var(--dim);margin:8px 0 6px">CIE 1931 + TARGET GAMUT</div>
+              <canvas class="scope" id="cOutCie"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="card"><h3>Pipeline trace</h3><div class="kv" id="trace"></div></div>
+    </div>
+  </section>
+  <!-- ============================== QUEUE ============================== -->
+  <section class="tab" id="tab-queue">
+    <h1 class="pg">Job queue</h1>
+    <p class="sub">Everything processed by this engine instance. Click a job to load its result and analytics.</p>
+    <div class="card"><div class="scrollx">
+      <table class="jobs" id="jobsTable">
+        <thead><tr><th>ID</th><th>Type</th><th>Input</th><th>Status</th><th>Stage</th><th></th></tr></thead>
+        <tbody id="jobsBody"></tbody>
+      </table>
+      <div id="jobsEmpty" class="empty">Queue is empty.</div>
+    </div></div>
+  </section>
+  <!-- ============================== SYSTEM ============================== -->
+  <section class="tab" id="tab-system">
+    <h1 class="pg">System</h1>
+    <div class="grid g2">
+      <div class="card"><h3>Engine</h3><div class="kv" id="sysKv"></div></div>
+      <div class="card"><h3>REST API</h3><div class="kv">
+        <b>POST</b> /api/process — raw media + settings query<br>
+        <b>GET</b>&nbsp; /api/jobs · /api/job/{id} · /api/job/{id}/analytics<br>
+        <b>GET</b>&nbsp; /api/job/{id}/file/&lt;result.png · result.exr · result.mp4 · …&gt;<br>
+        <b>DELETE</b> /api/job/{id}<br><br>
+        The identical API drives the bundled Next.js UI
+        (<span style="color:var(--accent2)">ui/nextjs</span>) and any NLE/automation integration.</div></div>
+      <div class="card"><h3>AI models (optional)</h3><div class="kv">
+        Drop <b>denoiser.onnx</b> / <b>upscaler.onnx</b> into <b>models/</b> and build with
+        <b>-DLUMABRIDGE_WITH_ONNX=ON</b>.<br>Without models the engine always falls back to its
+        built-in classical DSP (deblock · bilateral · edge-directed upscale), so every feature
+        on this page works with zero downloads.</div></div>
+      <div class="card"><h3>Notes</h3><div class="kv">
+        The PQ preview needs a browser with HDR PNG support (Chrome/Edge ≥ 117) for full
+        brightness; the <b>16-bit PNG</b>, <b>EXR</b> and <b>MP4</b> downloads are the
+        authoritative deliverables.<br><br>MaxCLL / MaxFALL are measured from the actual
+        processed frames, never guessed.</div></div>
+    </div>
+  </section>
+</main>
+<footer>LumaBridge · MIT licensed · local engine, no cloud, no telemetry</footer>
+<script>
+/* ---- access token, fetch wrapper, HTML escaping ---- */
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let TOKEN = new URLSearchParams(location.search).get("token") || localStorage.getItem("lumabridge.token") || "";
+if (new URLSearchParams(location.search).get("token")) {
+  localStorage.setItem("lumabridge.token", TOKEN); history.replaceState(null, "", location.pathname);
+}
+const _fetch = window.fetch.bind(window);
+window.fetch = async (u, o = {}) => {
+  if (typeof u === "string" && u.startsWith("/api/") && TOKEN)
+    o = { ...o, headers: { ...(o.headers || {}), Authorization: "Bearer " + TOKEN } };
+  const r = await _fetch(u, o);
+  if (r.status === 401 && typeof u === "string" && u.startsWith("/api/")) {
+    const t = prompt("This LumaBridge server requires an access token:");
+    if (t) { localStorage.setItem("lumabridge.token", t); location.reload(); }
+  }
+  return r;
+};
+const tk = u => TOKEN ? u + (u.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(TOKEN) : u;
+"use strict";
+/* ============================ tiny helpers ============================ */
+const $ = id => document.getElementById(id);
+const fmt = (v, d=1) => v == null ? "—" : (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(d));
+const C = { r:"#ff5c5c", g:"#3ecf8e", b:"#4f8bff", y:"#e8e8e8", a:"#ffb454", a2:"#4fc1ff" };
+let currentJob = null, pollTimer = null, sysInfo = null;
+
+/* ============================ tabs ============================ */
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + b.dataset.t));
+  if (b.dataset.t === "queue") refreshJobs();
+});
+
+/* ============================ system info ============================ */
+async function loadSystem() {
+  try {
+    sysInfo = await (await fetch("/api/system")).json();
+    $("sysChips").innerHTML =
+      `<span class="chip">engine <b>v${sysInfo.version}</b></span>` +
+      `<span class="chip">backend <b>${sysInfo.onnx_compiled ? "ONNX+classical" : "classical DSP"}</b></span>` +
+      `<span class="chip">ffmpeg <b>${sysInfo.ffmpeg ? "yes" : "no"}</b></span>` +
+      `<span class="chip">threads <b>${sysInfo.threads}</b></span>`;
+    $("sysKv").innerHTML =
+      `name <b>${sysInfo.name}</b> · version <b>${sysInfo.version}</b><br>` +
+      `onnx runtime compiled <b>${sysInfo.onnx_compiled ? "yes" : "no (classical backend active)"}</b><br>` +
+      `ffmpeg <b>${sysInfo.ffmpeg ? "available — video pipeline enabled" : "missing — video disabled"}</b><br>` +
+      `cpu threads <b>${sysInfo.threads}</b> · data dir <b>${sysInfo.data_dir}</b>`;
+  } catch (e) { $("sysChips").innerHTML = `<span class="chip">engine <b>offline</b></span>`; }
+}
+loadSystem();
+
+/* ============================ settings widgets ============================ */
+const bind = (slider, label, fn) => { $(slider).oninput = e => { $(label).textContent = fn(+e.target.value); }; };
+bind("sNits", "vNits", v => v + " nits");
+bind("sWhite", "vWhite", v => v + " nits");
+bind("sDenoise", "vDenoise", v => v + "%");
+bind("sShadow", "vShadow", v => (v/100).toFixed(2));
+bind("sSat", "vSat", v => (v/100).toFixed(2));
+bind("sHl", "vHl", v => (v/100).toFixed(2));
+
+/* ============================ upload ============================ */
+let file = null;
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+$("file").onchange = e => setFile(e.target.files[0]);
+["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => setFile(e.dataTransfer.files[0]));
+function setFile(f) {
+  if (!f) return;
+  file = f;
+  $("fileInfo").textContent = `${f.name} — ${(f.size/1048576).toFixed(2)} MB`;
+}
+function settingsQuery(name) {
+  const q = new URLSearchParams({ name,
+    nits: $("sNits").value, white: $("sWhite").value, gamut: $("sGamut").value,
+    scale: $("sScale").value, transfer: $("sTransfer").value, backend: $("sBackend").value, itm: $("sItm").value, "aces-mode": $("sAcesMode").value,
+    denoise: ($("sDenoise").value/100).toFixed(2), shadow: ($("sShadow").value/100).toFixed(2),
+    sat: ($("sSat").value/100).toFixed(2), hldesat: ($("sHl").value/100).toFixed(2),
+    deblock: $("sDeblock").checked ? 1 : 0, aces: $("sAces").checked ? 1 : 0,
+    acescct: $("sCct").checked ? 1 : 0 });
+  return q.toString();
+}
+
+/* ============================ process ============================ */
+$("go").onclick = async () => {
+  if (!file) { alert("Choose a source file first."); return; }
+  $("go").disabled = true;
+  $("prog").style.display = "block";
+  $("progText").textContent = "uploading…";
+  try {
+    const buf = await file.arrayBuffer();
+    const res = await fetch("/api/process?" + settingsQuery(file.name),
+      { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: buf });
+    if (!res.ok) throw new Error((await res.json()).error || res.statusText);
+    const { job_id } = await res.json();
+    currentJob = job_id;
+    localStorage.setItem("lumabridge.job", job_id);
+    poll(job_id);
+  } catch (e) { $("progText").textContent = "error: " + e.message; $("go").disabled = false; }
+};
+function poll(id) {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    const j = await (await fetch("/api/job/" + id)).json();
+    $("progFill").style.width = Math.round(j.progress * 100) + "%";
+    $("progText").textContent = j.status + " — " + (j.error || j.stage || "");
+    if (j.status === "done") { clearInterval(pollTimer); $("go").disabled = false; showResult(id, j); }
+    if (j.status === "error") { clearInterval(pollTimer); $("go").disabled = false; }
+  }, 700);
+}
+
+/* ============================ result view ============================ */
+async function showResult(id, job) {
+  $("resultEmpty").style.display = "none";
+  $("resultView").style.display = "block";
+  const isVideo = job.kind === "video";
+  $("videoBox").style.display = isVideo ? "block" : "none";
+  $("cmp").style.display = isVideo ? "none" : "block";
+  if (isVideo) {
+    $("vid").src = tk(`/api/job/${id}/file/result.mp4`);
+    $("cmpBefore").src = tk(`/api/job/${id}/file/preview.png`);
+    $("cmpAfter").src = tk(`/api/job/${id}/file/preview.png`);
+  } else {
+    $("cmpBefore").src = tk(`/api/job/${id}/file/preview.png`);
+    $("cmpAfter").src = tk(`/api/job/${id}/file/result.png`);
+  }
+  const files = [["manifest.json", "manifest + QC"], ["result.png", "16-bit PQ PNG"], ["result.exr", "ACES2065-1 EXR"],
+    ["result_acescct.exr", "ACEScct EXR"], ["result.mp4", "HDR10 MP4"], ["analytics.json", "analytics JSON"]];
+  const s = await (await fetch(`/api/job/${id}/file/summary.json`)).json().catch(() => ({}));
+  $("dlLinks").innerHTML = files.filter(f => f[0] !== "result_acescct.exr" || s.kind !== "video")
+    .map(f => `<a href="${tk(`/api/job/${id}/file/${f[0]}?download=1`)}">↓ ${f[1]}</a>`).join("");
+  fetch(`/api/job/${id}/manifest`).then(r => r.ok ? r.json() : null).then(m => {
+    if (!m) { $("qcLine").textContent = ""; return; }
+    const bad = m.qc.checks.filter(c => c.status === "fail" || c.status === "warn");
+    $("qcLine").innerHTML = `QC <b>${esc(m.qc.status.toUpperCase())}</b> · ${m.qc.checks.length} checks · MaxCLL ${Math.round(m.colour.max_cll_nits)} / MaxFALL ${Math.round(m.colour.max_fall_nits)} nits`
+      + bad.map(c => `<br>${esc(c.status)}: ${esc(c.id)} — ${esc(c.detail)}`).join("");
+  }).catch(() => {});
+  $("cmp").style.setProperty("--cut", "50%");
+  loadAnalytics(id);
+  refreshJobs();
+}
+/* compare slider — pointer events (mouse + touch) */
+(() => {
+  const cmp = $("cmp");
+  let dragging = false;
+  const set = clientX => {
+    const r = cmp.getBoundingClientRect();
+    const p = Math.min(100, Math.max(0, (clientX - r.left) / r.width * 100));
+    cmp.style.setProperty("--cut", p + "%");
+  };
+  cmp.addEventListener("pointerdown", e => { dragging = true; cmp.setPointerCapture(e.pointerId); set(e.clientX); });
+  cmp.addEventListener("pointermove", e => dragging && set(e.clientX));
+  cmp.addEventListener("pointerup", () => dragging = false);
+})();
+
+/* ============================ scopes rendering ============================ */
+const fire = t => [Math.min(255, 640*t), Math.min(255, 380*t*t), Math.min(255, 90*t*t*t)];
+const greenScope = t => [Math.min(255, 30+160*t), Math.min(255, 40+215*t), Math.min(255, 30+120*t)];
+function drawHist(canvas, hists) {
+  const w = 512, h = 280;
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#06080c"; ctx.fillRect(0, 0, w, h);
+  // Scale to the tallest INTERIOR bin: clipped blacks/whites (bins 0 and 255) are
+  // often huge and would flatten everything else; they are flagged instead.
+  let max = 1;
+  for (const k of ["r", "g", "b", "y"]) for (let i = 1; i < 255; ++i) if (hists[k][i] > max) max = hists[k][i];
+  const draw = (arr, color, alpha) => {
+    ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, h);
+    for (let x = 0; x < w; ++x) ctx.lineTo(x, h - Math.min(1, arr[Math.min(255, Math.floor(x / w * 256))] / max) * (h - 10));
+    ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+  };
+  draw(hists.y, "#3a4152", 0.85);
+  draw(hists.r, C.r, 0.55); draw(hists.g, C.g, 0.55); draw(hists.b, C.b, 0.55);
+  ctx.globalAlpha = 1;
+  for (const t of [0.25, 0.5, 0.75]) { ctx.fillStyle = "#1c2230"; ctx.fillRect(w*t, 0, 1, h); }
+  const total = hists.y.reduce((a, b) => a + b, 0) || 1;
+  ctx.font = "15px monospace"; ctx.fillStyle = "#ffb454";
+  const lo = hists.y[0] / total * 100, hi = hists.y[255] / total * 100;
+  if (lo >= 0.5) { ctx.textAlign = "left"; ctx.fillText(`◂ ${lo.toFixed(1)}% at 0`, 6, 18); }
+  if (hi >= 0.5) { ctx.textAlign = "right"; ctx.fillText(`${hi.toFixed(1)}% at 255 ▸`, w - 6, 18); }
+  ctx.textAlign = "start";
+}
+function drawParade(canvas, sc) {
+  const w = sc.wf_x, h = sc.wf_y, S = 3;
+  canvas.width = (w*3 + 8) * S; canvas.height = h * S;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#06080c"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  [["parade_r", "#ff5c5c"], ["parade_g", "#3ecf8e"], ["parade_b", "#4f8bff"]].forEach(([k, col], idx) => {
+    const ox = idx * (w + 4) * S;
+    let max = 1; for (const v of sc[k]) if (v > max) max = v;
+    for (let x = 0; x < w; ++x) for (let y = 0; y < h; ++y) {
+      const v = sc[k][x * h + y]; if (!v) continue;
+      const t = Math.pow(v / max, 0.45);          // same perceptual scaling as the waveform
+      ctx.fillStyle = col; ctx.globalAlpha = 0.2 + 0.8 * Math.min(1, t);
+      ctx.fillRect(ox + x * S, (h - 1 - y) * S, S, S);
+    }
+  });
+  ctx.globalAlpha = 1;
+}
+// Vectorscope, standard orientation: Cb (B-Y) to the right, Cr (R-Y) up, so red
+// sits upper-left of vertical, blue to the right, green lower-left.
+// Engine layout: index = cb_bin * n + cr_bin.
+function drawVec(canvas, grid, n) {
+  const S = 3, W = n * S, c = W / 2;
+  canvas.width = W; canvas.height = W;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#0a120d"; ctx.fillRect(0, 0, W, W);
+  let max = 1; for (const v of grid) if (v > max) max = v;
+  for (let cb = 0; cb < n; ++cb) for (let cr = 0; cr < n; ++cr) {
+    const v = grid[cb * n + cr]; if (!v) continue;
+    const [r, g, b] = greenScope(Math.pow(v / max, 0.45));
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(cb * S, (n - 1 - cr) * S, S, S);
+  }
+  ctx.strokeStyle = "rgba(120,220,160,.45)"; ctx.lineWidth = 1;
+  [0.25, 0.46].forEach(rad => { ctx.beginPath(); ctx.arc(c, c, rad * W, 0, 7); ctx.stroke(); });
+  ctx.beginPath(); ctx.moveTo(c - 0.46 * W, c); ctx.lineTo(c + 0.46 * W, c);
+  ctx.moveTo(c, c - 0.46 * W); ctx.lineTo(c, c + 0.46 * W); ctx.stroke();
+  // 75% colour-bar targets from the BT.709 matrix: [Cb, Cr] of each primary/secondary
+  const T = { R: [-0.1146, 0.5], Mg: [0.3854, 0.4542], B: [0.5, -0.0458],
+              Cy: [0.1146, -0.5], G: [-0.3854, -0.4542], Yl: [-0.5, 0.0458] };
+  ctx.font = "11px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const [name, [cb, cr]] of Object.entries(T)) {
+    const x = c + 0.75 * cb * W, y = c - 0.75 * cr * W;
+    ctx.strokeStyle = "rgba(120,220,160,.6)"; ctx.strokeRect(x - 6, y - 6, 12, 12);
+    ctx.fillStyle = "rgba(180,255,210,.9)";
+    ctx.fillText(name, c + 0.93 * cb * W, c - 0.93 * cr * W);
+  }
+  ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
+}
+// Waveform: horizontal = image column, vertical = level (bright at the top).
+// Engine layout is column-major: index = x * wf_y + level, level 0 = darkest.
+// kind "sdr": 0..100% signal.  kind "pq": log nits between lo and hi.
+function drawWaveform(canvas, sc, kind, lo, hi) {
+  const w = sc.wf_x, h = sc.wf_y, S = 4, G = 46;       // G = label gutter
+  canvas.width = G + w * S; canvas.height = h * S;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#06080c"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const grid = sc.waveform;
+  let max = 1; for (const v of grid) if (v > max) max = v;
+  const img = ctx.createImageData(w * S, h * S);
+  for (let x = 0; x < w; ++x) for (let y = 0; y < h; ++y) {
+    const v = grid[x * h + y]; if (!v) continue;
+    const [r, g, b] = fire(Math.pow(v / max, 0.45));
+    for (let dy = 0; dy < S; ++dy) for (let dx = 0; dx < S; ++dx) {
+      const o = (((h - 1 - y) * S + dy) * w * S + x * S + dx) * 4;
+      img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 255;
+    }
+  }
+  for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
+  ctx.putImageData(img, G, 0);
+  const ticks = kind === "pq"
+    ? [0.01, 0.1, 1, 10, 100, 1000, 10000].map(v => [Math.log10(v / lo) / Math.log10(hi / lo), v >= 1000 ? (v / 1000) + "k" : String(v)])
+    : [[0, "0%"], [0.25, "25"], [0.5, "50"], [0.75, "75"], [1, "100%"]];
+  ctx.font = "13px monospace"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  ticks.forEach(([f, label]) => {
+    if (f < 0 || f > 1) return;
+    const y = Math.min(h * S - 1, Math.max(0, (1 - f) * h * S));
+    ctx.fillStyle = "rgba(139,147,167,.28)"; ctx.fillRect(G, y, w * S, 1);
+    ctx.fillStyle = "#8b93a7"; ctx.fillText(label, G - 5, Math.min(h * S - 8, Math.max(8, y)));
+  });
+  ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
+}
+function drawCie(canvas, sc, gamutName) {
+  const n = sc.cie_xy, S = 3;
+  canvas.width = n * S; canvas.height = n * S;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#06080c"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  let max = 1; for (const v of sc.cie) if (v > max) max = v;
+  for (let x = 0; x < n; ++x) for (let y = 0; y < n; ++y) {
+    const t = (sc.cie[x * n + y] || 0) / max;
+    if (t <= 0.03) continue;
+    ctx.fillStyle = `rgba(${Math.min(255,100+500*t)},${Math.min(255,120+380*t)},255,${0.25+0.75*Math.min(1,t)})`;
+    ctx.fillRect(x * S, (n - 1 - y) * S, S, S);
+  }
+  const P = gamutName === "BT.2020"
+    ? [[0.708,0.292],[0.170,0.797],[0.131,0.046]]
+    : [[0.680,0.320],[0.265,0.690],[0.150,0.060]];
+  const srgb = [[0.640,0.330],[0.300,0.600],[0.150,0.060]];
+  const map = ([x, y]) => [x / 0.8 * n * S, (1 - y / 0.8) * n * S];
+  const tri = (pts, color, label) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
+    pts.forEach(([x, y], i) => { const [a, b] = map([x, y]); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+    ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = color; ctx.font = "10px monospace";
+    const [lx, ly] = map([pts[0][0], pts[0][1]]);
+    ctx.fillText(label, lx + 4, ly - 4);
+  };
+  tri(srgb, "rgba(139,147,167,.9)", "sRGB");
+  if (gamutName) tri(P, "rgba(255,180,84,.95)", gamutName);
+  // D65
+  const [wx, wy] = map([0.3127, 0.3290]);
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(wx, wy, 3, 0, 7); ctx.fill();
+  ctx.fillStyle = "#8b93a7"; ctx.fillText("D65", wx + 5, wy + 3);
+}
+function drawPqHist(canvas, hist, lo, hi) {
+  const w = 640, h = 300;
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#06080c"; ctx.fillRect(0, 0, w, h);
+  let max = 1; for (const v of hist) if (v > max) max = v;
+  const n = hist.length, base = h - 26;
+  for (let x = 0; x < w; ++x) {
+    const v = hist[Math.min(n - 1, Math.floor(x / w * n))] / max;
+    const bh = v * (base - 8);
+    if (bh <= 0) continue;
+    const g = ctx.createLinearGradient(0, base, 0, base - bh);
+    g.addColorStop(0, "#4fc1ff"); g.addColorStop(1, "#ffb454");
+    ctx.fillStyle = g; ctx.fillRect(x, base - bh, 1, bh);
+  }
+  ctx.font = "15px monospace"; ctx.textBaseline = "alphabetic";
+  const lg = Math.log10(hi / lo);
+  const marks = [[0.01, "0.01"], [0.1, "0.1"], [1, "1"], [10, "10"], [100, "100"], [1000, "1k"], [10000, "10k nits"]];
+  marks.forEach(([v, t], i) => {
+    const x = Math.log10(v / lo) / lg * w;
+    ctx.fillStyle = "rgba(139,147,167,.5)"; ctx.fillRect(Math.min(w - 1, x), base, 1, 7);
+    ctx.fillStyle = "#8b93a7";
+    ctx.textAlign = i === marks.length - 1 ? "right" : "center";
+    ctx.fillText(t, i === marks.length - 1 ? w - 3 : x, h - 5);
+  });
+  ctx.textAlign = "start";
+}
+
+/* ============================ analytics ============================ */
+function statCards(defs) {
+  return defs.map(([k, v, unit, cls]) =>
+    `<div class="stat ${cls || ""}"><div class="k">${k}</div><div class="v">${v}${unit ? ` <small>${unit}</small>` : ""}</div></div>`).join("");
+}
+async function loadAnalytics(id) {
+  const res = await fetch(`/api/job/${id}/analytics`);
+  if (!res.ok) return;
+  const a = await res.json();
+  localStorage.setItem("lumabridge.analytics", JSON.stringify(a));
+  renderAnalytics(a);
+  document.querySelector('[data-t="analytics"]').click();
+}
+function renderAnalytics(a) {
+  if (!a || a.schema !== "lumabridge.analytics/2") return;   // ignore cached results from older engines
+  $("anEmpty").style.display = "none"; $("anBody").style.display = "block";
+  const i = a.input, o = a.output, clip = a.clip || null;
+  const frameTag = clip ? ` · frame ${clip.sample_frame + 1} of ${clip.frames}` : "";
+  $("inTag").textContent = `${i.width}×${i.height} · ${i.bits}-bit · ${i.codec} · ${i.transfer}${frameTag}`;
+  $("outTag").textContent = `${o.width}×${o.height} · ${o.target.gamut} · ${o.target.peak_nits}-nit PQ${frameTag}`;
+  const q = i.quality, l = i.stats.luma, cv = v => (v * 255).toFixed(1);
+  const inCards = [
+    ["mean luma", fmt(l.mean*100), "%"], ["median", fmt(l.median*100), "%"], ["p95", fmt(l.p95*100), "%"],
+    ["colourfulness", fmt(i.stats.saturation_mean*100), "%"],
+    ["artifact score", q.artifact_score.toFixed(0), "/100", q.artifact_score > 40 ? "hdr" : ""],
+    ["noise floor σ", cv(q.noise_sigma), "codes"],
+    ["compression σ", cv(q.compression_sigma), "codes"]];
+  if (q.jpeg_quality != null) inCards.push(["JPEG quality (file)", q.jpeg_quality.toFixed(0)]);
+  inCards.push(["in sRGB", i.gamut.in_srgb.toFixed(1), "%"]);
+  $("inStats").innerHTML = statCards(inCards);
+  const n = o.stats.nits, fl = clip ? " (frame)" : "";
+  const outCards = [];
+  if (clip) outCards.push(["MaxCLL (clip)", clip.max_cll.toFixed(0), "nits", "hdr"], ["MaxFALL (clip)", clip.max_fall.toFixed(0), "nits", "hdr"]);
+  outCards.push(
+    ["MaxCLL" + fl, o.stats.maxcll.toFixed(0), "nits", clip ? "" : "hdr"], ["MaxFALL" + fl, o.stats.maxfall.toFixed(0), "nits", clip ? "" : "hdr"],
+    ["p50", n.p50.toFixed(0), "nits"], ["p95", n.p95.toFixed(0), "nits"], ["p99", n.p99.toFixed(0), "nits"],
+    ["contrast max : p1", "1 : " + o.stats.contrast_ratio.toFixed(0)],
+    ["in target gamut", o.gamut.in_target.toFixed(1), "%"],
+    ["beyond BT.709", o.gamut.beyond_bt709.toFixed(1), "%"],
+    ["round-trip ΔE00 mean", o.fidelity.deltaE_mean.toFixed(1)],
+    ["round-trip ΔE00 p95", o.fidelity.deltaE_p95.toFixed(1)],
+    ["upscale ×", a.process.upscale_factor.toFixed(2)],
+    ["engine time", (a.process.total_ms/1000).toFixed(1), "s"]);
+  $("outStats").innerHTML = statCards(outCards);
+  $("anNote").innerHTML =
+    (clip ? `<b>Video:</b> scopes and per-frame tiles describe frame ${clip.sample_frame + 1} of ${clip.frames}; the “(clip)” tiles cover every frame. ` : "")
+    + `Noise and compression σ are in 8-bit code values (compression from ${esc(q.compression_source)}). `
+    + `Round-trip ΔE compares the HDR result, mapped back to SDR, with the source: deliberate look changes raise it, so it is informational, not pass/fail.`;
+  drawHist($("cInHist"), i.histogram);
+  drawWaveform($("cInWf"), i.scopes, "sdr");
+  drawParade($("cInParade"), i.scopes);
+  drawVec($("cInVec"), i.scopes.vectorscope, i.scopes.uv);
+  drawCie($("cInCie"), i.scopes, null);
+  drawPqHist($("cOutPq"), o.histogram.nits_log, o.histogram.nits_log_min, o.histogram.nits_log_max);
+  drawWaveform($("cOutWf"), o.scopes, "pq", o.histogram.nits_log_min, o.histogram.nits_log_max);
+  drawParade($("cOutParade"), o.scopes);
+  drawVec($("cOutVec"), o.scopes.vectorscope, o.scopes.uv);
+  drawCie($("cOutCie"), o.scopes, o.target.gamut);
+  $("trace").innerHTML = a.process.stages.map(s =>
+    `${esc(s.name)} <b>${s.ms.toFixed(0)} ms</b> <span style="color:var(--dim)">(${esc(s.backend)})</span>`).join(" · ")
+    + `<br>backend <b>${esc(a.process.backend)}</b> · total <b>${(a.process.total_ms/1000).toFixed(1)} s</b>`;
+}
+
+/* ============================ queue ============================ */
+async function refreshJobs() {
+  const jobs = await (await fetch("/api/jobs")).json();
+  const tb = $("jobsBody");
+  $("jobsEmpty").style.display = jobs.length ? "none" : "block";
+  tb.innerHTML = jobs.map(j => `
+    <tr><td style="font-family:var(--mono);font-size:11px">${esc(j.id)}</td>
+    <td>${esc(j.kind)}</td><td class="expand">${esc(j.input)}</td>
+    <td><span class="pill ${esc(j.status)}">${esc(j.status)}${j.status === "running" ? " " + Math.round(j.progress*100) + "%" : ""}</span></td>
+    <td class="expand" style="color:var(--dim)">${esc(j.error || j.stage || "")}${j.qc ? ` <b>QC ${esc(j.qc)}</b>` : ""}</td>
+    <td class="rowbtns">${j.status === "done" ? `<button data-go="${esc(j.id)}">load</button>` : ""}
+        <button class="del" data-del="${esc(j.id)}">delete</button></td></tr>`).join("");
+  tb.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
+    currentJob = b.dataset.go;
+    fetch("/api/job/" + currentJob).then(r => r.json()).then(j => showResult(currentJob, j));
+    document.querySelector('[data-t="workspace"]').click();
+  });
+  tb.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    await fetch("/api/job/" + b.dataset.del, { method: "DELETE" }); refreshJobs();
+  });
+}
+
+/* ============================ restore last session ============================ */
+(async () => {
+  const last = localStorage.getItem("lumabridge.job");
+  if (last) {
+    const j = await (await fetch("/api/job/" + last)).json().catch(() => null);
+    if (j && j.status === "done") { currentJob = last; showResult(last, j); }
+  }
+  const saved = localStorage.getItem("lumabridge.analytics");
+  if (saved && !currentJob) { try { renderAnalytics(JSON.parse(saved)); } catch (e) {} }
+})();
+</script>
+</body>
+</html>
