@@ -8,8 +8,6 @@ for every output.
 Single C++17 binary, runs on-prem (no cloud, no telemetry), MIT licensed.
 Linux and macOS (POSIX). Video needs **ffmpeg >= 5.1** with libx265 and prores_ks.
 
-> Formerly "HDRForge". v1.1/v1.2 fix correctness defects and replace the restoration and ACES stages;
-> read [CHANGELOG.md](CHANGELOG.md) before comparing output with older versions.
 > Measured results and their limits: [docs/QUALITY.md](docs/QUALITY.md). How to read the analytics page: [docs/ANALYTICS.md](docs/ANALYTICS.md).
 
 ## The four jobs
